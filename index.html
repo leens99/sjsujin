@@ -40,7 +40,16 @@ header select,header button{font:inherit;padding:6px 10px;border-radius:6px;bord
 .stat{background:var(--acc2);border-radius:8px;padding:12px}
 .stat .k{font-size:12px;color:var(--sub)}.stat .v{font-size:19px;font-weight:700;margin-top:4px}
 .up{color:var(--red)}.down{color:var(--blue)}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media(max-width:1100px){.grid2{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.subh{font-size:13px;color:var(--sub);font-weight:600;margin:16px 0 4px}
+.bar .t i.inc{background:#d46a92}
+.boxform{display:grid;grid-template-columns:1.4fr repeat(4,1fr) auto auto;gap:8px;align-items:end}
+.boxform label{display:flex;flex-direction:column;font-size:12px;color:var(--sub);gap:4px}
+.boxform input,.boxform select{font:inherit;font-size:14px;padding:7px 8px;border:1px solid var(--line);border-radius:6px;background:#fff}
+@media(max-width:900px){.boxform{grid-template-columns:1fr 1fr}}
+.boxlist .li .cond{flex:2;font-size:12.5px;color:var(--sub)}
+.boxlist .li .nm{flex:1;font-weight:600;font-size:14px;padding:0 6px}
 .bar{display:grid;grid-template-columns:110px 1fr 115px;gap:10px;align-items:center;margin:8px 0;font-size:15.5px}
 .bar .t{height:16px;background:#eee;border-radius:7px;overflow:hidden}.bar .t i{display:block;height:100%;background:var(--acc)}
 .bar .n{text-align:right}
@@ -188,6 +197,7 @@ header .hbtn{background:#fff;color:var(--acc);font-weight:700;cursor:pointer}
 <div class="grid2 printgrid">
   <div class="card"><h2>대분류별 지출</h2><div id="byCat"></div></div>
   <div class="card np"><h2>월별 지출 추이</h2><div id="byMonth"></div></div>
+  <div class="card"><h2>수입 구분별 수입</h2><div id="byIncome"></div><div class="subh np">월별 수입 추이</div><div id="byIncMonth" class="np"></div></div>
 </div>
 
 <div class="card">
@@ -201,6 +211,7 @@ header .hbtn{background:#fff;color:var(--acc);font-weight:700;cursor:pointer}
       <select id="filterCat" class="btn small"><option value="">전체 대분류</option></select>
       <select id="filterSub" class="btn small"><option value="">전체 소분류</option></select>
       <input id="search" placeholder="비고 검색" style="padding:5px 8px;border:1px solid var(--line);border-radius:6px">
+      <button class="btn small" id="filterReset" title="검색 조건을 모두 처음 상태로">🔄 검색 초기화</button>
     </div>
   </div>
   <div class="scroll"><table><thead><tr><th>날짜</th><th>입/출</th><th>구분</th><th>대분류</th><th>소분류</th><th>비고</th><th class="num">금액</th><th class="np"></th></tr></thead><tbody id="list"></tbody><tfoot id="listFoot"></tfoot></table></div>
@@ -253,6 +264,20 @@ header .hbtn{background:#fff;color:var(--acc);font-weight:700;cursor:pointer}
   <div class="card"><h2>소분류</h2><div class="listed" id="ed-subs"></div><div class="addrow"><input id="add-subs" placeholder="새 소분류"><button class="btn small" onclick="addItem('subs')">추가</button></div><p class="note">빈칸은 항상 맨 위에 들어 있어요.</p></div>
 </div>
 <div class="card">
+  <h2>➕ 요약 박스 추가</h2>
+  <p class="note" style="margin:0 0 10px">원하는 조건의 합계를 요약에 박스로 더 만들 수 있어요. (예: 이름 '식비', 대분류 '식비' → 그 달 식비 합계) 만든 박스는 요약의 둘째 줄, 월급·수입 합계 옆에 나와요.</p>
+  <div class="boxform">
+    <label>박스 이름<input id="bx-name" placeholder="예: 식비"></label>
+    <label>입/출<select id="bx-io"><option value="">전체</option><option>지출</option><option>수입</option></select></label>
+    <label>구분<select id="bx-type"></select></label>
+    <label>대분류<select id="bx-cat"></select></label>
+    <label>소분류<select id="bx-sub"></select></label>
+    <button class="btn small primary" id="bx-save" style="padding:8px 14px">추가</button>
+    <button class="btn small" id="bx-cancel" style="padding:8px 14px;display:none">취소</button>
+  </div>
+  <div class="listed boxlist" id="boxList" style="margin-top:12px"></div>
+</div>
+<div class="card">
   <h2>🎨 요약 박스 색</h2>
   <div class="colorgrid" id="colorEditor"></div>
   <button class="btn small" id="colorReset">기본 색으로 되돌리기</button>
@@ -281,11 +306,13 @@ const DEF_CATS=["식비","생활용품","품위유지비","문화비","반려용
 const DEF_SUBS=["식자재","배달","외식","커피","생필품","건강용품","가전/가구","업무용","문화생활","놀이비","의류/잡화","화장품/스킨케어","미용/헤어","세탁/수선","교육","도서","월세","관리비","도시가스","인터넷+TV","요금","버스/택시","세금","적금","연금저축","주택청약","주식","코인","용돈","보험","상조","병원","약국","콩아리","길냥이","기타"];
 const DEF_COLORS={"변동":"#e8f1ee","고정":"#e8f1ee","연간":"#e8f1ee","지출 합계":"#e3f2c9","전월 대비":"#dbeefa","월급":"#fde2ea","수입 합계":"#fde2ea"};
 const PRESETS=["#e8f1ee","#eeeeee","#e3f2c9","#dbeefa","#fde2ea","#fff3c4","#ece3f7","#fde5cf","#ffffff"];
-function defSettings(){return {outTypes:["변동","고정","연간"],inTypes:["월급","수당","알바","보너스","기타"],cats:[...DEF_CATS],subs:[...DEF_SUBS],colors:{}}}
+function defSettings(){return {outTypes:["변동","고정","연간"],inTypes:["월급","수당","알바","보너스","기타"],cats:[...DEF_CATS],subs:[...DEF_SUBS],colors:{},boxes:[]}}
 function fixSettings(){const d=defSettings();if(!db.settings||typeof db.settings!=="object")db.settings=d;for(const k of Object.keys(d))if(!db.settings[k])db.settings[k]=d[k]}
 const ST=()=>db.settings;
+const boxMatch=(b,t)=>(!b.io||(isOut(t)?"지출":"수입")===b.io)&&(!b.type||t.type===b.type)&&(!b.cat||t.cat===b.cat)&&(!b.sub||t.sub===b.sub);
+const colorKeys=()=>[...ST().outTypes.map(k=>[k,k]),["지출 합계","지출 합계"],["전월 대비","전월 대비"],["월급","월급"],["수입 합계","수입 합계"],...(ST().boxes||[]).map(b=>["box:"+b.id,b.name])];
 const noteColorOf=d=>(db.noteColors&&db.noteColors[d])||"#ffffff";
-const colorOf=k=>ST().colors[k]||DEF_COLORS[k]||"#e8f1ee";
+const colorOf=k=>ST().colors[k]||DEF_COLORS[k]||(String(k).startsWith("box:")?"#fff3c4":"#e8f1ee");
 const KEY="gagyebu-data-v1";
 let db;
 function fixOrd(){db.tx.forEach((t,i)=>{if(typeof t.ord!=="number")t.ord=i})}
@@ -387,8 +414,8 @@ function render(){
     ["지출 합계",won(total)],
     ["전월 대비",prev?`<span class="${diff>0?"up":diff<0?"down":""}">${diff>0?"▲ ":diff<0?"▼ ":"→ "}${won(Math.abs(diff))}</span>`:"-"],
   ];
-  const row2=[["월급",sal?won(sal):"-"],["수입 합계",income?won(income):"-"]];
-  const box=([k,v])=>`<div class="stat" style="background:${colorOf(k)}"><div class="k">${esc(k)}</div><div class="v">${v}</div></div>`;
+  const row2=[["월급",sal?won(sal):"-"],["수입 합계",income?won(income):"-"],...(ST().boxes||[]).map(b=>[b.name,won(sum(allMt.filter(t=>boxMatch(b,t)))),"box:"+b.id])];
+  const box=([k,v,ck])=>`<div class="stat" style="background:${colorOf(ck||k)}"><div class="k">${esc(k)}</div><div class="v">${v}</div></div>`;
   const cols=Math.max(5,row1.length);
   $("stats").innerHTML=`<div class="stats" style="grid-template-columns:repeat(${cols},1fr)">${row1.map(box).join("")}</div><div class="stats" style="grid-template-columns:repeat(${cols},1fr);margin-top:10px">${row2.map(box).join("")}</div>`;
   // by category
@@ -399,6 +426,17 @@ function render(){
   const mm={};db.tx.filter(isOut).forEach(t=>{const k=t.date.slice(0,7);mm[k]=(mm[k]||0)+(+t.amt||0)});
   const me=Object.entries(mm).sort();const mmax=Math.max(1,...me.map(e=>e[1]));
   $("byMonth").innerHTML=me.map(([k,v])=>`<div class="bar"><span>${k.slice(2,4)}년 ${+k.slice(5)}월</span><span class="t"><i style="width:${v/mmax*100}%;${k===curMonth?"":"opacity:.45"}"></i></span><span class="n">${won(v)}</span></div>`).join("");
+  // 수입 구분별 (이 달) — 요약의 '이 달 월급' 칸 금액은 '월급'에 더해요
+  const inc={};allMt.filter(t=>!isOut(t)).forEach(t=>{const k=t.type||"(구분 없음)";inc[k]=(inc[k]||0)+(+t.amt||0)});
+  if(sal)inc["월급"]=(inc["월급"]||0)+sal;
+  const order=[...ST().inTypes,"(구분 없음)"];
+  const ie=Object.entries(inc).filter(e=>e[1]).sort((a,b)=>{const ia=order.indexOf(a[0]),ib=order.indexOf(b[0]);return (ia<0?99:ia)-(ib<0?99:ib)||b[1]-a[1]});
+  const imax=Math.max(1,...ie.map(e=>e[1]));
+  $("byIncome").innerHTML=ie.length?ie.map(([k,v])=>`<div class="bar"><span>${esc(k)}</span><span class="t"><i class="inc" style="width:${v/imax*100}%"></i></span><span class="n">${won(v)}</span></div>`).join("")+`<div class="bar" style="border-top:1px solid var(--line);padding-top:6px;font-weight:700"><span>합계</span><span></span><span class="n">${won(ie.reduce((a,e)=>a+e[1],0))}</span></div>`:'<p class="note">이 달 수입 기록이 없어요.</p>';
+  const im={};db.tx.filter(t=>!isOut(t)).forEach(t=>{const k=t.date.slice(0,7);im[k]=(im[k]||0)+(+t.amt||0)});
+  for(const k in db.salary)if(db.salary[k])im[k]=(im[k]||0)+db.salary[k];
+  const ime=Object.entries(im).filter(e=>e[1]).sort();const immax=Math.max(1,...ime.map(e=>e[1]));
+  $("byIncMonth").innerHTML=ime.map(([k,v])=>`<div class="bar"><span>${k.slice(2,4)}년 ${+k.slice(5)}월</span><span class="t"><i class="inc" style="width:${v/immax*100}%;${k===curMonth?"":"opacity:.45"}"></i></span><span class="n">${won(v)}</span></div>`).join("")||'<p class="note">수입 기록이 없어요.</p>';
   // list
   let fr=$("fromDate").value,to=$("toDate").value;
   if(fr&&to&&fr>to){[fr,to]=[to,fr];$("fromDate").value=fr;$("toDate").value=to}
@@ -475,6 +513,7 @@ $("noteBox").addEventListener("input",()=>{$("noteState").textContent="입력 �
 window.addEventListener("beforeunload",()=>{if(noteTimer)saveNote(true)});
 ["sortDir","fromDate","toDate","filterIo","filterType"].forEach(id=>$(id).onchange=render);
 $("rangeClear").onclick=()=>{$("fromDate").value="";$("toDate").value="";render()};
+$("filterReset").onclick=()=>{["fromDate","toDate","search"].forEach(id=>$(id).value="");["filterIo","filterType","filterCat","filterSub"].forEach(id=>$(id).selectedIndex=0);$("sortDir").value="asc";render();toast("검색 조건을 초기화했어요")};
 $("filterCat").onchange=render;$("filterSub").onchange=render;$("search").oninput=render;
 $("salaryBtn").onclick=()=>{const n=num($("salary").value);if(n)db.salary[curMonth]=n;else delete db.salary[curMonth];persist();render()};
 $("backupBtn").onclick=()=>download(`가계부_백업_${stamp()}.json`,JSON.stringify(db,null,1),"application/json");
@@ -619,9 +658,9 @@ function renderSettings(){
       (on?`<button class="btn small ok" onclick="renameItem('${key}',${i},this.parentNode.querySelector('input'))">저장</button><button class="btn small" onclick="cancelEdit()">취소</button>`
          :`<button class="btn small" onclick="startEdit('${key}',${i})">수정</button><button class="btn small" onclick="delItem('${key}',${i})">삭제</button>`)+`</div>`}).join("")||'<p class="note" style="padding:8px">항목이 없어요.</p>';
   }
-  const keys=[...ST().outTypes,"지출 합계","전월 대비","월급","수입 합계"];
-  renderNoteColors();
-  $("colorEditor").innerHTML=keys.map((k,i)=>`<div class="crow"><span class="sw" style="background:${colorOf(k)}">${esc(k)}</span><span class="chips">${PRESETS.map(c=>`<button class="chip" style="background:${c}" title="${c}" onclick="setColor(${i},'${c}')"></button>`).join("")}</span><input type="color" value="${colorOf(k)}" oninput="setColor(${i},this.value)"></div>`).join("");
+  const keys=colorKeys();
+  renderNoteColors();renderBoxes();
+  $("colorEditor").innerHTML=keys.map(([k,label],i)=>`<div class="crow"><span class="sw" style="background:${colorOf(k)}">${esc(label)}</span><span class="chips">${PRESETS.map(c=>`<button class="chip" style="background:${c}" title="${c}" onclick="setColor(${i},'${c}')"></button>`).join("")}</span><input type="color" value="${colorOf(k)}" oninput="setColor(${i},this.value)"></div>`).join("");
 }
 const NOTE_PRESETS=["#ffffff","#fff3c4","#fde2ea","#dbeefa","#e3f2c9","#ece3f7","#fde5cf","#e8f1ee","#eeeeee"];
 function renderNoteColors(){
@@ -634,8 +673,30 @@ function renderNoteColors(){
 }
 window.setNoteColor=(d,c)=>{if(!db.noteColors)db.noteColors={};if(c==="#ffffff")delete db.noteColors[d];else db.noteColors[d]=c;persist(true);renderNotes();
   const row=$("noteColorEditor").querySelector(`[data-d="${d}"]`);if(row){row.querySelector(".sw").style.background=c;row.querySelector("input").value=c}};
+let editBox=null;
+const condText=b=>[b.io&&("입/출: "+b.io),b.type&&("구분: "+b.type),b.cat&&("대분류: "+b.cat),b.sub&&("소분류: "+b.sub)].filter(Boolean).join(" · ")||"조건 없음 (이 달 전체 합계)";
+function renderBoxes(){
+  const opt=(list,first)=>`<option value="">${first}</option>`+list.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join("");
+  const keepSel=(el,html)=>{const v=el.value;el.innerHTML=html;el.value=[...el.options].some(o=>o.value===v)?v:""};
+  keepSel($("bx-type"),opt([...ST().outTypes,...ST().inTypes.filter(x=>!ST().outTypes.includes(x))],"전체"));
+  keepSel($("bx-cat"),opt(ST().cats,"전체"));keepSel($("bx-sub"),opt(ST().subs,"전체"));
+  const L=ST().boxes||[];
+  $("boxList").innerHTML=L.map((b,i)=>`<div class="li ${editBox===b.id?"on":""}"><span class="no">${i+1}</span><span class="nm">${esc(b.name)}</span><span class="cond">${esc(condText(b))}</span><button class="btn small" ${i?"":"disabled"} onclick="moveBox(${i},-1)">▲</button><button class="btn small" ${i<L.length-1?"":"disabled"} onclick="moveBox(${i},1)">▼</button><button class="btn small" onclick="editBoxAt(${i})">수정</button><button class="btn small" onclick="delBox(${i})">삭제</button></div>`).join("")||'<p class="note" style="padding:8px">아직 추가한 요약 박스가 없어요.</p>';
+}
+function resetBoxForm(){editBox=null;$("bx-name").value="";["bx-io","bx-type","bx-cat","bx-sub"].forEach(id=>$(id).value="");$("bx-save").textContent="추가";$("bx-cancel").style.display="none"}
+$("bx-save").onclick=()=>{
+  const name=$("bx-name").value.trim();if(!name){toast("박스 이름을 입력해 주세요");$("bx-name").focus();return}
+  const b={name,io:$("bx-io").value,type:$("bx-type").value,cat:$("bx-cat").value,sub:$("bx-sub").value};
+  if(!ST().boxes)ST().boxes=[];
+  if(editBox){const x=ST().boxes.find(v=>v.id===editBox);Object.assign(x,b);resetBoxForm();afterSettings("요약 박스를 고쳤어요")}
+  else{ST().boxes.push({id:Date.now().toString(36),...b});resetBoxForm();afterSettings(`'${name}' 박스를 추가했어요`)}
+};
+$("bx-cancel").onclick=()=>{resetBoxForm();renderBoxes()};
+window.editBoxAt=i=>{const b=ST().boxes[i];editBox=b.id;$("bx-name").value=b.name;$("bx-io").value=b.io||"";$("bx-type").value=b.type||"";$("bx-cat").value=b.cat||"";$("bx-sub").value=b.sub||"";$("bx-save").textContent="수정 저장";$("bx-cancel").style.display="";renderBoxes();$("bx-name").focus()};
+window.moveBox=(i,d)=>{const L=ST().boxes,j=i+d;if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];afterSettings()};
+window.delBox=i=>{const b=ST().boxes[i];if(!confirm(`'${b.name}' 요약 박스를 지울까요?`))return;ST().boxes.splice(i,1);delete ST().colors["box:"+b.id];if(editBox===b.id)resetBoxForm();afterSettings("지웠어요")};
 function afterSettings(msg){persist(true);refreshLists();render();renderSettings();if(msg)toast(msg)}
-window.setColor=(i,c)=>{const k=[...ST().outTypes,"지출 합계","전월 대비","월급","수입 합계"][i];ST().colors[k]=c;persist(true);render();
+window.setColor=(i,c)=>{const k=colorKeys()[i][0];ST().colors[k]=c;persist(true);render();
   const row=$("colorEditor").children[i];if(row){row.querySelector(".sw").style.background=c;row.querySelector("input").value=c}};
 $("ncMonth").onchange=renderNoteColors;
 $("ncReset").onclick=()=>{const m=$("ncMonth").value;if(!m||!confirm(`${m.slice(0,4)}년 ${+m.slice(5)}월 메모 색을 모두 흰색으로 되돌릴까요?`))return;for(const k of Object.keys(db.noteColors||{}))if(k.startsWith(m))delete db.noteColors[k];persist(true);renderNotes();renderNoteColors();toast("되돌렸어요")};
@@ -658,6 +719,7 @@ window.renameItem=(key,i,inp)=>{
   const hits=matchTx(key,old);let n=0;
   if(hits.length&&confirm(`'${old}'(으)로 저장된 기록 ${hits.length}건도 '${v}'(으)로 바꿀까요?\n\n[확인] 기록도 함께 바꾸기\n[취소] 목록의 이름만 바꾸기`)){hits.forEach(t=>t[FIELD[key].f]=v);n=hits.length}
   list[i]=v;
+  (ST().boxes||[]).forEach(b=>{const f=FIELD[key].f;if(b[f]===old&&(!FIELD[key].io||!b.io||b.io===FIELD[key].io))b[f]=v});
   if(key==="outTypes"&&ST().colors[old]){ST().colors[v]=ST().colors[old];delete ST().colors[old]}
   afterSettings(n?`이름을 바꾸고 기록 ${n}건도 함께 바꿨어요`:"이름을 바꿨어요");
 };
